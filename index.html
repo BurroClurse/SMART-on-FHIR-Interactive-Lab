@@ -1921,15 +1921,15 @@
       },
       {
         n: "1",
-        title: "The app reads the building directory",
-        body: ["It downloads the discovery file, `/.well-known/smart-configuration`. The file says where the front desk is (`authorization_endpoint`), where the badge counter is (`token_endpoint`), and that the desk accepts S256 fingerprints. No patient data and no tokens yet, only directions."]
+        title: "The app reads the building directory (the discovery file)",
+        body: ["It downloads the discovery file, `/.well-known/smart-configuration`. The file gives the front desk's (the authorization server's) sign-in address, the `authorization_endpoint`, and the badge counter's address, the `token_endpoint`. It also says the desk (the authorization server) accepts S256 fingerprints (`code_challenge` values). No patient data and no tokens yet, only directions."]
       },
       {
         n: "2",
-        title: "The app gets ready, then sends John to the front desk",
+        title: "The app gets ready, then sends John to the front desk (the authorization server)",
         body: [
-          "Before John goes anywhere, the app makes three things: the `code_verifier` (the secret phrase, kept in its pocket), the `code_challenge` (that phrase's fingerprint), and a fresh `state` (a raffle number it checks when John comes back, so it knows the returning ticket belongs to its own request).",
-          "Then it sends John's browser to the front desk, carrying the permission slip (`scope`) and the fingerprint. This is the front channel: the address below can end up in the browser's history and in server logs."
+          "Before John goes anywhere, the app makes three things: the `code_verifier` (the secret phrase, kept in its pocket, meaning the app's memory), the `code_challenge` (that secret phrase's fingerprint), and a fresh `state` (a raffle number). When John comes back, the app checks the raffle number (the `state`), so it knows the returning claim ticket (the authorization code) belongs to its own request.",
+          "Then it sends John's browser to the front desk (the authorization server), carrying the permission slip (the `scope`) and the fingerprint (the `code_challenge`). This is the front channel: the address below can end up in the browser's history and in server logs."
         ],
         code: {
           label: "Front channel: the address John's browser opens",
@@ -1939,19 +1939,19 @@
       {
         n: "3–5",
         title: "John signs in at the hospital, not in the app",
-        body: ["The browser shows the patient portal's sign-in page. John signs in with his caregiver account, picks Eleanor, then reads the courier's permission slip and taps Allow. The app never sees John's password: he typed it into the hospital's page."]
+        body: ["The browser shows the patient portal's sign-in page. John signs in with his caregiver account, picks Eleanor, then reads the courier's (the app's) permission slip (the scopes) and taps Allow. The app never sees John's password: he typed it into the hospital's page."]
       },
       {
         n: "6–7",
-        title: "The front desk writes it all down",
-        body: ["It creates a one-time claim ticket (the authorization code) and files it with the fingerprint, Eleanor's ID and the approved permissions."]
+        title: "The front desk (the authorization server) writes it all down",
+        body: ["It creates a one-time claim ticket (the authorization code) and files it with the fingerprint (the `code_challenge`), Eleanor's ID and the approved permission slip (the scopes)."]
       },
       {
         n: "8",
-        title: "John comes back carrying the ticket",
+        title: "John comes back carrying the claim ticket (the authorization code)",
         body: [
-          "The desk sends the browser back to the app's address. This is the front channel again.",
-          "The app checks the raffle number first. If `state` doesn't match what it saved, it stops right there."
+          "The desk (the authorization server) sends the browser back to the app's address. This is the front channel again.",
+          "The app checks the raffle number (the `state`) first. If it doesn't match what the app saved, the app stops right there."
         ],
         code: {
           label: "Front channel: the address John's browser comes back to",
@@ -1960,10 +1960,10 @@
       },
       {
         n: "9",
-        title: "The courier calls the badge counter",
+        title: "The courier (the app) calls the badge counter (the `token_endpoint`)",
         body: [
-          "Now the app talks to the server directly, in a request the browser never sees (the back channel). For the first time, it shows the secret phrase.",
-          "`grant_type=authorization_code` means \"I'm trading in a claim ticket.\" A browser or phone app like this one has no client secret, so the `code_verifier` is what proves it is the same app."
+          "Now the app talks to the server directly, in a request the browser never sees (the back channel). For the first time, it shows the secret phrase (the `code_verifier`).",
+          "`grant_type=authorization_code` means \"I'm trading in a claim ticket (an authorization code).\" A browser or phone app like this one has no client secret, so the `code_verifier` is what proves it is the same app."
         ],
         code: {
           label: "Back channel: the app's request to the token endpoint",
@@ -1972,8 +1972,8 @@
       },
       {
         n: "10",
-        title: "The desk checks the phrase against the fingerprint",
-        body: ["It scrambles the phrase itself and compares the result with the fingerprint on file. If they match, this is the same app that started the sign-in. The ticket is now used up and can't be traded again."],
+        title: "The desk (the authorization server) checks the secret phrase (the `code_verifier`) against the fingerprint (the `code_challenge`)",
+        body: ["It scrambles the secret phrase (the `code_verifier`) itself and compares the result with the fingerprint (the `code_challenge`) on file. If they match, this is the same app that started the sign-in. The claim ticket (the authorization code) is now used up and can't be traded again."],
         code: {
           label: "The check",
           text: "BASE64URL(SHA256(code_verifier)) == code_challenge ?"
@@ -1981,8 +1981,8 @@
       },
       {
         n: "11",
-        title: "The desk hands over the tokens",
-        body: ["The `access_token` is the badge, good for one hour. The `id_token` is the signed note naming John. `patient` is the sticky note (Eleanor). The `refresh_token` is the renewal slip, sent only because the app asked for `offline_access` and was allowed it. `scope` lists what was actually granted, which can be less than what was asked for."],
+        title: "The desk (the authorization server) hands over the tokens",
+        body: ["The `access_token` is the badge, good for one hour. The `id_token` is the signed note naming John. `patient` is the sticky note (Eleanor). The `refresh_token` is the renewal slip, sent only because the app asked for `offline_access` and was allowed it. `scope` is the permission slip as John approved it, which can be less than what was asked for."],
         code: {
           label: "Back channel: the answer",
           text: "{\n  \"access_token\": \"eyJ...\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": 3600,\n  \"scope\": \"launch/patient openid fhirUser offline_access patient/Observation.rs\",\n  \"id_token\": \"eyJ...\",\n  \"refresh_token\": \"rt_8f2c1d9e4b7a...\",\n  \"patient\": \"pat-mother-eleanor-456\"\n}"
@@ -1990,8 +1990,8 @@
       },
       {
         n: "12–14",
-        title: "The courier goes to the records room",
-        body: ["The FHIR server checks three things: the badge hasn't expired, it was made for this server, and it lists the drawer being opened. Then it returns Eleanor's results."],
+        title: "The courier (the app) goes to the records room (the FHIR server)",
+        body: ["The FHIR server checks three things: the badge (the access token) hasn't expired, it was made for this server, and the permission slip (the scopes) covers what the app is asking for, here lab results. Then it returns Eleanor's results."],
         code: {
           label: "The app's request to the FHIR server",
           text: "GET /fhir/Observation?patient=pat-mother-eleanor-456\nAuthorization: Bearer eyJ..."
@@ -2004,20 +2004,20 @@
       },
       {
         n: "16–18",
-        title: "An hour later: a new badge without John",
-        body: ["The badge expires. The app sends the renewal slip to the badge counter and gets a fresh badge. This lab's server also swaps the slip for a new one each time and voids the old one, which is called rotation. Each server decides whether to rotate."],
+        title: "An hour later: a new badge (access token) without John",
+        body: ["The badge (the access token) expires. The app sends the renewal slip (the refresh token) to the badge counter (the `token_endpoint`) and gets a fresh badge (access token). This lab's server also swaps the renewal slip (refresh token) for a new one each time and voids the old one, which is called rotation. Each server decides whether to rotate."],
         code: {
-          label: "Back channel: renewing the badge",
+          label: "Back channel: renewing the badge (the access token)",
           text: "POST /smart/token\ngrant_type=refresh_token\n&refresh_token=rt_8f2c1d9e4b7a..."
         }
       }
     ];
 
     const STORY_THIEF = [
-      { grabs: "The fingerprint (`code_challenge`) from the address in step 2", works: false, why: "It can't be un-scrambled into the secret phrase." },
-      { grabs: "The claim ticket (`code`) from the address in step 8", works: false, why: "Without the phrase, the desk answers \"PKCE verification failed.\"" },
-      { grabs: "A fake return trip carrying the thief's own ticket", works: false, why: "The raffle number (`state`) won't match." },
-      { grabs: "The badge (`access_token`)", works: true, why: "That is why badges are short-lived and never kept in `localStorage`." }
+      { grabs: "The fingerprint (the `code_challenge`) from the address in step 2", works: false, why: "It can't be un-scrambled into the secret phrase (the `code_verifier`)." },
+      { grabs: "The claim ticket (the authorization code, `code`) from the address in step 8", works: false, why: "Without the secret phrase (the `code_verifier`), the desk (the authorization server) answers \"PKCE verification failed.\"" },
+      { grabs: "A fake return trip carrying the thief's own claim ticket (authorization code)", works: false, why: "The raffle number (the `state`) won't match." },
+      { grabs: "The badge (the `access_token`)", works: true, why: "That is why badges (access tokens) are short-lived and never kept in `localStorage`." }
     ];
 
     const TABS = [
@@ -6598,7 +6598,7 @@ const userResourceUrl = payload.fhirUser;
               <section className="space-y-3 pt-2 max-w-4xl">
                 <h2 className="text-2xl sm:text-3xl font-semibold text-white">The sign-in, told as a story</h2>
                 <p className="text-base text-slate-300 leading-relaxed max-w-prose">
-                  Everything from Watch the Flow and Tokens, in plain words and one picture: a courier fetching records
+                  Everything from Watch the Flow and Tokens, in plain words and one picture: a courier (the app) fetching records
                   from a hospital. The step numbers match the standalone launch in Watch the Flow, where John opens the app himself.
                 </p>
                 <button
@@ -6632,11 +6632,11 @@ const userResourceUrl = payload.fhirUser;
                 <dl className="grid gap-3 md:grid-cols-2 text-slate-300">
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
                     <dt className="font-semibold text-white">Front channel</dt>
-                    <dd className="leading-relaxed">Notes John carries to the desk and back, in his browser&rsquo;s address bar. Other people can see these: browser history, logs, a bad app on the phone.</dd>
+                    <dd className="leading-relaxed">Notes John carries to the front desk (the authorization server) and back, in his browser&rsquo;s address bar. Other people can see these: browser history, logs, a bad app on the phone.</dd>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
                     <dt className="font-semibold text-white">Back channel</dt>
-                    <dd className="leading-relaxed">A direct phone call between the courier and the hospital, without John&rsquo;s browser. Nobody in between sees it.</dd>
+                    <dd className="leading-relaxed">A direct phone call between the courier (the app) and the hospital&rsquo;s servers, without John&rsquo;s browser. Nobody in between sees it.</dd>
                   </div>
                 </dl>
               </section>
@@ -6646,22 +6646,22 @@ const userResourceUrl = payload.fhirUser;
                   <h2 id="story-pkce-heading" className="text-xl font-semibold text-white">Why <Term t="PKCE">PKCE</Term> exists</h2>
                   <p className="max-w-prose">
                     The app runs in a browser or on a phone, so it can&rsquo;t keep a password secret: anyone can read a web page&rsquo;s code.
-                    The desk can&rsquo;t ask the courier for a password to prove it is the real courier.
+                    So the front desk (the authorization server) can&rsquo;t ask the courier (the app) for a password to prove it is the real one.
                   </p>
                   <p className="max-w-prose">
-                    The claim ticket also travels the front channel, where it can be stolen. Without PKCE (Proof Key for Code Exchange, said &ldquo;pixie&rdquo;),
-                    a thief holding the ticket could walk up to the desk and get the badge. PKCE fixes this with a secret made fresh for each sign-in and thrown away afterwards.
+                    The claim ticket (the authorization code) also travels the front channel, where it can be stolen. Without PKCE (Proof Key for Code Exchange, said &ldquo;pixie&rdquo;),
+                    a thief holding it could walk up to the desk (the authorization server) and get the badge (the access token). PKCE fixes this with a secret made fresh for each sign-in and thrown away afterwards.
                   </p>
                   <dl className="space-y-3">
                     <div>
                       <dt className="font-semibold text-white">{rich("`code_verifier`: a secret phrase", true)}</dt>
-                      <dd>The courier makes up a long random phrase (43 to 128 characters) and keeps it in its pocket. It never goes through John&rsquo;s browser.</dd>
+                      <dd>The courier (the app) makes up a long random secret phrase (43 to 128 characters) and keeps it in its pocket (the app&rsquo;s memory). It never goes through John&rsquo;s browser.</dd>
                     </div>
                     <div>
                       <dt className="font-semibold text-white">{rich("`code_challenge`: the phrase's fingerprint", true)}</dt>
                       <dd>
-                        The courier runs the phrase through a one-way scrambler, a <Term t="Hash">hash</Term>. Think of mixing paint: blue and yellow make green easily,
-                        but nobody can un-mix green back into blue and yellow. The fingerprint can be shown to anyone because it can&rsquo;t be turned back into the phrase.
+                        The courier (the app) runs the secret phrase (the <code className="code-inline">code_verifier</code>) through a one-way scrambler, a <Term t="Hash">hash</Term>. Think of mixing paint: blue and yellow make green easily,
+                        but nobody can un-mix green back into blue and yellow. The fingerprint (the <code className="code-inline">code_challenge</code>) can be shown to anyone because it can&rsquo;t be turned back into the secret phrase (the <code className="code-inline">code_verifier</code>).
                       </dd>
                     </div>
                     <div>
@@ -6677,8 +6677,7 @@ const userResourceUrl = payload.fhirUser;
                   </div>
                   <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 leading-relaxed">
                     <strong className="text-amber-300 block mb-0.5">The rule:</strong>
-                    Fingerprint first, through the visible path. Secret phrase later, through the private path.
-                    The desk only gives a badge if the phrase makes the same fingerprint.
+                    {rich("Fingerprint (the `code_challenge`) first, through the visible path (the front channel). Secret phrase (the `code_verifier`) later, through the private path (the back channel). The desk (the authorization server) only gives a badge (an access token) if the secret phrase (the `code_verifier`) makes the same fingerprint (the `code_challenge`).")}
                   </div>
                 </div>
               </section>
@@ -6695,7 +6694,7 @@ const userResourceUrl = payload.fhirUser;
                         <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0 tabular-nums">
                           Step {step.n}
                         </span>
-                        <h3 className="text-lg font-semibold text-white">{step.title}</h3>
+                        <h3 className="text-lg font-semibold text-white">{rich(step.title)}</h3>
                       </div>
                       {step.body.map((para, i) => (
                         <p key={i} className="text-slate-300 leading-relaxed max-w-prose">{rich(para, true)}</p>
@@ -6733,7 +6732,7 @@ const userResourceUrl = payload.fhirUser;
                 </ul>
                 <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 leading-relaxed max-w-4xl">
                   <strong className="text-amber-300 block mb-0.5">The short version:</strong>
-                  Show the fingerprint early, in public. Show the secret late, in private. Only someone holding both can trade the ticket for a badge.
+                  {rich("Show the fingerprint (the `code_challenge`) early, in public. Show the secret phrase (the `code_verifier`) late, in private. Only someone holding both can trade the claim ticket (the authorization code) for a badge (an access token).")}
                 </div>
               </section>
 
