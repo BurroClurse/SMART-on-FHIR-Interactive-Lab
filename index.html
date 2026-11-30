@@ -1900,8 +1900,9 @@
     // SIGN-IN STORY: the whole standalone sign-in as one plain-language story.
     // Step numbers match the standalone launch in Watch the Flow.
     const STORY_CAST = [
+      { part: "John (the user)", like: "The person who can say yes", job: "He hires the courier, and signs in at the front desk himself." },
       { part: "The app (the client)", like: "A courier John hires", job: "Wants to fetch Eleanor's lab results." },
-      { part: "John's web browser", like: "John walking up to the front desk himself", job: "Carries notes between the courier and the desk." },
+      { part: "John's web browser", like: "The hallway between the courier and the desk", job: "John walks it to the desk and back, carrying notes. Anyone in the hallway can see what he carries." },
       { part: "Authorization server", like: "The hospital's front desk", job: "Checks who John is, asks what he allows, and hands out badges." },
       { part: "FHIR server", like: "The records room", job: "Hands over records, but only to someone wearing a valid badge." },
       { part: "Authorization code", like: "A one-time claim ticket", job: "Short-lived. It can be traded for a badge once." },
@@ -6630,7 +6631,7 @@ const userResourceUrl = payload.fhirUser;
                 <dl className="grid gap-3 md:grid-cols-2 text-slate-300">
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
                     <dt className="font-semibold text-white">Front channel</dt>
-                    <dd className="leading-relaxed">Notes passed through John&rsquo;s hands, meaning his browser&rsquo;s address bar. Other people can see these: browser history, logs, a bad app on the phone.</dd>
+                    <dd className="leading-relaxed">Notes John carries through the hallway, meaning his browser&rsquo;s address bar. Other people can see these: browser history, logs, a bad app on the phone.</dd>
                   </div>
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
                     <dt className="font-semibold text-white">Back channel</dt>
