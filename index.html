@@ -1900,17 +1900,17 @@
     // SIGN-IN STORY: the whole standalone sign-in as one plain-language story.
     // Step numbers match the standalone launch in Watch the Flow.
     const STORY_CAST = [
-      { part: "John (the user)", like: "The person who can say yes", job: "He hires the courier by opening the app. Then he signs in at the front desk himself and picks Eleanor." },
-      { part: "The app (the client)", like: "A courier John hires", job: "Wants to fetch Eleanor's lab results. It can't sign in for John, so it sends him to the front desk." },
-      { part: "Scopes (`scope`)", like: "A permission slip", job: "The courier writes down what it wants, and John approves it at the desk. Here: ask John whose records (`launch/patient`), learn who signed in (`openid fhirUser`), read and search Eleanor's lab results only (`patient/Observation.rs`), and get a renewal slip (`offline_access`)." },
-      { part: "John's web browser", like: "John's trip to the desk and back", job: "The app opens John's browser at the hospital's sign-in page. When he is done, the browser brings him back to the app. Going, the browser's address bar holds the permission slip and the courier's fingerprint (see Why PKCE exists, below). Coming back, it holds the claim ticket. Browser history, server logs and other apps on the phone can read those addresses." },
-      { part: "Authorization server", like: "The hospital's front desk, with a badge counter", job: "The desk asks for John's patient portal username and password, asks whose records he is sharing (he picks Eleanor), then shows him the permission slip to allow or deny. The badge counter, a window at the same desk, trades claim tickets for badges." },
-      { part: "FHIR server", like: "The records room", job: "Hands over records, but only to a courier wearing a valid badge." },
-      { part: "Authorization code", like: "A one-time claim ticket", job: "The desk gives it to John, and he carries it back to the courier. It works for a few minutes, and only once." },
-      { part: "Access token (`access_token`)", like: "A visitor badge", job: "The courier wears it into the records room. It works for about an hour, and opens only what John approved on the permission slip." },
-      { part: "ID token (`id_token`)", like: "A signed note naming who signed in", job: "Tells the courier that John is the one who signed in. It opens no doors." },
-      { part: "Patient context (`patient`)", like: "A sticky note", job: "Tells the courier whose records to fetch: Eleanor's, the person John picked at the desk." },
-      { part: "Refresh token (`refresh_token`)", like: "A renewal slip", job: "The courier hands it in at the badge counter for a new badge, without bothering John again." }
+      { part: "John (the user)", like: "The person who can say yes", job: "He hires the courier (the app) by opening it. Then he signs in at the front desk (the authorization server) himself and picks Eleanor." },
+      { part: "The app, also called the client", like: "A courier John hires", job: "Client is the OAuth word for an app that asks for data, so the app, the client and the courier are one thing. It wants to fetch Eleanor's lab results. It can't sign in for John, so it sends him to the front desk (the authorization server)." },
+      { part: "Scopes (`scope`)", like: "A permission slip", job: "The courier (the app) writes down what it wants, and John approves it at the front desk (the authorization server). Here: ask John whose records (`launch/patient`), learn who signed in (`openid fhirUser`), read and search Eleanor's lab results only (`patient/Observation.rs`), and get a renewal slip, the refresh token (`offline_access`)." },
+      { part: "John's web browser", like: "John's trip to the desk and back", job: "The courier (the app) opens John's browser at the hospital's sign-in page. When he is done, the browser brings him back to the app. Going, the browser's address bar holds the permission slip (the scopes) and the courier's fingerprint (the `code_challenge`, see Why PKCE exists, below). Coming back, it holds the claim ticket (the authorization code). Browser history, server logs and other apps on the phone can read those addresses." },
+      { part: "Authorization server", like: "The hospital's front desk, with a badge counter", job: "The desk asks for John's patient portal username and password, asks whose records he is sharing (he picks Eleanor), then shows him the permission slip (the scopes) to allow or deny. The badge counter (the `token_endpoint`), a window at the same desk, trades claim tickets (authorization codes) for badges (access tokens)." },
+      { part: "FHIR server", like: "The records room", job: "Hands over records, but only to a courier (the app) wearing a valid badge (an access token)." },
+      { part: "Authorization code", like: "A one-time claim ticket", job: "The front desk (the authorization server) gives it to John, and his browser carries it back to the courier (the app). It works for a few minutes, and only once." },
+      { part: "Access token (`access_token`)", like: "A visitor badge", job: "The courier (the app) wears it into the records room (the FHIR server). It works for about an hour, and opens only what John approved on the permission slip (the scopes)." },
+      { part: "ID token (`id_token`)", like: "A signed note naming who signed in", job: "Tells the courier (the app) that John is the one who signed in. It opens no doors in the records room (the FHIR server)." },
+      { part: "Patient context (`patient`)", like: "A sticky note", job: "Tells the courier (the app) whose records to fetch: Eleanor's, the person John picked at the front desk (the authorization server)." },
+      { part: "Refresh token (`refresh_token`)", like: "A renewal slip", job: "The courier (the app) hands it in at the badge counter (the `token_endpoint`) for a new badge (access token), without bothering John again." }
     ];
 
     const STORY_STEPS = [
@@ -6614,7 +6614,7 @@ const userResourceUrl = payload.fhirUser;
               <section aria-labelledby="story-cast-heading" className="border-t border-slate-700 pt-6 space-y-4">
                 <div>
                   <h2 id="story-cast-heading" className="text-xl font-semibold text-white">The cast</h2>
-                  <p className="text-slate-400 mt-1">Picture a hospital building with a guarded records room.</p>
+                  <p className="text-slate-400 mt-1">Picture a hospital building with a guarded records room (the FHIR server).</p>
                 </div>
                 <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-slate-300">
                   {STORY_CAST.map((c) => (
