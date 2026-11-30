@@ -1902,11 +1902,12 @@
     const STORY_CAST = [
       { part: "John (the user)", like: "The person who can say yes", job: "He hires the courier by opening the app. Then he signs in at the front desk himself and picks Eleanor." },
       { part: "The app (the client)", like: "A courier John hires", job: "Wants to fetch Eleanor's lab results. It can't sign in for John, so it sends him to the front desk." },
-      { part: "John's web browser", like: "John's trip to the desk and back", job: "The app opens John's browser at the hospital's sign-in page, and the browser brings him back to the app with the claim ticket. Anything in the address bar along the way can be seen." },
-      { part: "Authorization server", like: "The hospital's front desk, with a badge counter", job: "The desk checks who John is and asks what he allows. The badge counter, a window at the same desk, trades claim tickets for badges." },
+      { part: "Scopes (`scope`)", like: "A permission slip", job: "The courier writes down what it wants, and John approves it at the desk. Here: ask John whose records (`launch/patient`), learn who signed in (`openid fhirUser`), read and search Eleanor's lab results only (`patient/Observation.rs`), and get a renewal slip (`offline_access`)." },
+      { part: "John's web browser", like: "John's trip to the desk and back", job: "The app opens John's browser at the hospital's sign-in page. When he is done, the browser brings him back to the app. Going, the browser's address bar holds the permission slip and the courier's fingerprint (see Why PKCE exists, below). Coming back, it holds the claim ticket. Browser history, server logs and other apps on the phone can read those addresses." },
+      { part: "Authorization server", like: "The hospital's front desk, with a badge counter", job: "The desk asks for John's patient portal username and password, asks whose records he is sharing (he picks Eleanor), then shows him the permission slip to allow or deny. The badge counter, a window at the same desk, trades claim tickets for badges." },
       { part: "FHIR server", like: "The records room", job: "Hands over records, but only to a courier wearing a valid badge." },
       { part: "Authorization code", like: "A one-time claim ticket", job: "The desk gives it to John, and he carries it back to the courier. It works for a few minutes, and only once." },
-      { part: "Access token (`access_token`)", like: "A visitor badge", job: "The courier wears it into the records room. It works for about an hour, and opens only the drawers listed on it." },
+      { part: "Access token (`access_token`)", like: "A visitor badge", job: "The courier wears it into the records room. It works for about an hour, and opens only what John approved on the permission slip." },
       { part: "ID token (`id_token`)", like: "A signed note naming who signed in", job: "Tells the courier that John is the one who signed in. It opens no doors." },
       { part: "Patient context (`patient`)", like: "A sticky note", job: "Tells the courier whose records to fetch: Eleanor's, the person John picked at the desk." },
       { part: "Refresh token (`refresh_token`)", like: "A renewal slip", job: "The courier hands it in at the badge counter for a new badge, without bothering John again." }
@@ -1928,7 +1929,7 @@
         title: "The app gets ready, then sends John to the front desk",
         body: [
           "Before John goes anywhere, the app makes three things: the `code_verifier` (the secret phrase, kept in its pocket), the `code_challenge` (that phrase's fingerprint), and a fresh `state` (a raffle number it checks when John comes back, so it knows the returning ticket belongs to its own request).",
-          "Then it sends John's browser to the front desk. This is the front channel, so everything in the address can be seen."
+          "Then it sends John's browser to the front desk, carrying the permission slip (`scope`) and the fingerprint. This is the front channel: the address below can end up in the browser's history and in server logs."
         ],
         code: {
           label: "Front channel: the address John's browser opens",
@@ -1938,7 +1939,7 @@
       {
         n: "3–5",
         title: "John signs in at the hospital, not in the app",
-        body: ["The browser shows the patient portal's sign-in page. John signs in with his caregiver account, picks Eleanor, and approves the list of permissions. The app never sees John's password: he typed it into the hospital's page."]
+        body: ["The browser shows the patient portal's sign-in page. John signs in with his caregiver account, picks Eleanor, then reads the courier's permission slip and taps Allow. The app never sees John's password: he typed it into the hospital's page."]
       },
       {
         n: "6–7",
@@ -6620,7 +6621,7 @@ const userResourceUrl = payload.fhirUser;
                     <div key={c.part} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
                       <dt className="font-semibold text-white">{rich(c.part, true)}</dt>
                       <dd className="text-sky-300 font-semibold">{c.like}</dd>
-                      <dd className="leading-relaxed">{c.job}</dd>
+                      <dd className="leading-relaxed">{rich(c.job, true)}</dd>
                     </div>
                   ))}
                 </dl>
