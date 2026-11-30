@@ -30,6 +30,10 @@ An open-source, self-contained interactive learning workbench for mastering **SM
 ### 5. Go Deeper Reference
 * Collapsed sections on vendor sandboxes, wildcard and granular scopes, USCDI and US Core, developer mistakes, DevTools debugging, backend services, bulk export, and error scenarios. The other sections link straight to them.
 
+### 6. Sign-In Story
+* The whole standalone sign-in in plain words, told as a courier fetching records from a hospital, with step numbers that match Watch the Flow.
+* What `code_verifier`, `code_challenge` and `S256` are, why PKCE exists, and what a thief can and can't do with each piece.
+
 A searchable 123-term glossary opens from anywhere, with a Plain-Language Basics category for new readers.
 
 ---
