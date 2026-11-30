@@ -1897,11 +1897,133 @@
       );
     };
 
+    // SIGN-IN STORY: the whole standalone sign-in as one plain-language story.
+    // Step numbers match the standalone launch in Watch the Flow.
+    const STORY_CAST = [
+      { part: "The app (the client)", like: "A courier John hires", job: "Wants to fetch Eleanor's lab results." },
+      { part: "John's web browser", like: "John walking up to the front desk himself", job: "Carries notes between the courier and the desk." },
+      { part: "Authorization server", like: "The hospital's front desk", job: "Checks who John is, asks what he allows, and hands out badges." },
+      { part: "FHIR server", like: "The records room", job: "Hands over records, but only to someone wearing a valid badge." },
+      { part: "Authorization code", like: "A one-time claim ticket", job: "Short-lived. It can be traded for a badge once." },
+      { part: "Access token (`access_token`)", like: "A visitor badge", job: "Opens the records room for about an hour, and only the drawers listed on it." },
+      { part: "ID token (`id_token`)", like: "A name tag", job: "Says who approved this: John." },
+      { part: "Patient context (`patient`)", like: "A sticky note", job: "Says whose file this is: Eleanor's." },
+      { part: "Refresh token (`refresh_token`)", like: "A renewal slip", job: "Gets a new badge later without bothering John again." }
+    ];
+
+    const STORY_STEPS = [
+      {
+        n: "0",
+        title: "John opens the app",
+        body: ["He picks his mother's provider, `https://api.mock.health/fhir`."]
+      },
+      {
+        n: "1",
+        title: "The app reads the building directory",
+        body: ["It downloads the discovery file, `/.well-known/smart-configuration`. The file says where the front desk is (`authorization_endpoint`), where the badge counter is (`token_endpoint`), and that the desk accepts S256 fingerprints. No patient data and no tokens yet, only directions."]
+      },
+      {
+        n: "2",
+        title: "The app gets ready, then sends John to the front desk",
+        body: [
+          "Before John goes anywhere, the app makes three things: the `code_verifier` (the secret phrase, kept in its pocket), the `code_challenge` (that phrase's fingerprint), and a fresh `state` (a raffle number it checks when John comes back, so it knows the returning ticket belongs to its own request).",
+          "Then it sends John's browser to the front desk. This is the front channel, so everything in the address can be seen."
+        ],
+        code: {
+          label: "Front channel: the address John's browser opens",
+          text: "GET /smart/authorize?response_type=code\n  &client_id=john-graph-app\n  &redirect_uri=https://app.example.org/callback\n  &scope=launch/patient openid fhirUser offline_access patient/Observation.rs\n  &state=csrf_98a7b6c5\n  &aud=https://api.mock.health/fhir\n  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM\n  &code_challenge_method=S256"
+        }
+      },
+      {
+        n: "3–5",
+        title: "John signs in at the hospital, not in the app",
+        body: ["The browser shows the patient portal's sign-in page. John signs in with his caregiver account, picks Eleanor, and approves the list of permissions. The app never sees John's password: he typed it into the hospital's page."]
+      },
+      {
+        n: "6–7",
+        title: "The front desk writes it all down",
+        body: ["It creates a one-time claim ticket (the authorization code) and files it with the fingerprint, Eleanor's ID and the approved permissions."]
+      },
+      {
+        n: "8",
+        title: "John comes back carrying the ticket",
+        body: [
+          "The desk sends the browser back to the app's address. This is the front channel again.",
+          "The app checks the raffle number first. If `state` doesn't match what it saved, it stops right there."
+        ],
+        code: {
+          label: "Front channel: the address John's browser comes back to",
+          text: "https://app.example.org/callback?code=...&state=csrf_98a7b6c5"
+        }
+      },
+      {
+        n: "9",
+        title: "The courier calls the badge counter",
+        body: [
+          "Now the app talks to the server directly, in a request the browser never sees (the back channel). For the first time, it shows the secret phrase.",
+          "`grant_type=authorization_code` means \"I'm trading in a claim ticket.\" A browser or phone app like this one has no client secret, so the `code_verifier` is what proves it is the same app."
+        ],
+        code: {
+          label: "Back channel: the app's request to the token endpoint",
+          text: "POST /smart/token\ngrant_type=authorization_code\n&code=...\n&redirect_uri=https://app.example.org/callback\n&client_id=john-graph-app\n&code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+        }
+      },
+      {
+        n: "10",
+        title: "The desk checks the phrase against the fingerprint",
+        body: ["It scrambles the phrase itself and compares the result with the fingerprint on file. If they match, this is the same app that started the sign-in. The ticket is now used up and can't be traded again."],
+        code: {
+          label: "The check",
+          text: "BASE64URL(SHA256(code_verifier)) == code_challenge ?"
+        }
+      },
+      {
+        n: "11",
+        title: "The desk hands over the tokens",
+        body: ["The `access_token` is the badge, good for one hour. The `id_token` is the name tag (John). `patient` is the sticky note (Eleanor). The `refresh_token` is the renewal slip, sent only because the app asked for `offline_access` and was allowed it. `scope` lists what was actually granted, which can be less than what was asked for."],
+        code: {
+          label: "Back channel: the answer",
+          text: "{\n  \"access_token\": \"eyJ...\",\n  \"token_type\": \"Bearer\",\n  \"expires_in\": 3600,\n  \"scope\": \"launch/patient openid fhirUser offline_access patient/Observation.rs\",\n  \"id_token\": \"eyJ...\",\n  \"refresh_token\": \"rt_8f2c1d9e4b7a...\",\n  \"patient\": \"pat-mother-eleanor-456\"\n}"
+        }
+      },
+      {
+        n: "12–14",
+        title: "The courier goes to the records room",
+        body: ["The FHIR server checks three things: the badge hasn't expired, it was made for this server, and it lists the drawer being opened. Then it returns Eleanor's results."],
+        code: {
+          label: "The app's request to the FHIR server",
+          text: "GET /fhir/Observation?patient=pat-mother-eleanor-456\nAuthorization: Bearer eyJ..."
+        }
+      },
+      {
+        n: "15",
+        title: "The app draws the graph",
+        body: ["John sees his mother's HbA1c results over time."]
+      },
+      {
+        n: "16–18",
+        title: "An hour later: a new badge without John",
+        body: ["The badge expires. The app sends the renewal slip to the badge counter and gets a fresh badge. This lab's server also swaps the slip for a new one each time and voids the old one, which is called rotation. Each server decides whether to rotate."],
+        code: {
+          label: "Back channel: renewing the badge",
+          text: "POST /smart/token\ngrant_type=refresh_token\n&refresh_token=rt_8f2c1d9e4b7a..."
+        }
+      }
+    ];
+
+    const STORY_THIEF = [
+      { grabs: "The fingerprint (`code_challenge`) from the address in step 2", works: false, why: "It can't be un-scrambled into the secret phrase." },
+      { grabs: "The claim ticket (`code`) from the address in step 8", works: false, why: "Without the phrase, the desk answers \"PKCE verification failed.\"" },
+      { grabs: "A fake return trip carrying the thief's own ticket", works: false, why: "The raffle number (`state`) won't match." },
+      { grabs: "The badge (`access_token`)", works: true, why: "That is why badges are short-lived and never kept in `localStorage`." }
+    ];
+
     const TABS = [
       { id: "concepts", label: "Start Here", slug: "start-here" },
       { id: "walkthrough", label: "Guided Lab", slug: "guided-lab" },
       { id: "simulator", label: "Watch the Flow", slug: "watch-the-flow" },
       { id: "tokens", label: "Tokens", slug: "tokens" },
+      { id: "story", label: "Sign-In Story", slug: "sign-in-story" },
       { id: "deeper", label: "Go Deeper", slug: "go-deeper" }
     ];
 
@@ -2282,7 +2404,7 @@
         }
       };
 
-      // Keyboard: Option/Alt + 1-5 switches sections, arrows move guided steps, Escape closes the glossary
+      // Keyboard: Option/Alt + 1-6 switches sections, arrows move guided steps, Escape closes the glossary
       useEffect(() => {
         const handler = (e) => {
           if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") {
@@ -2293,8 +2415,8 @@
             setGlossaryOpen(false);
             return;
           }
-          // Option/Alt + 1-5 switches sections, so stray typing never does.
-          if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-5]$/.test(e.code)) {
+          // Option/Alt + 1-6 switches sections, so stray typing never does.
+          if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[1-6]$/.test(e.code)) {
             e.preventDefault();
             setActiveTab(TABS[Number(e.code.slice(5)) - 1].id);
             return;
@@ -3009,6 +3131,7 @@
                       { id: "walkthrough", text: "Work through ten steps on a real server\u2019s settings file, with a quick check after each one." },
                       { id: "simulator", text: "Play the whole sign-in, step by step, between the app, the browser and the servers." },
                       { id: "tokens", text: "See what each token is for and what is inside it." },
+                      { id: "story", text: "The whole sign-in in plain words, told as a courier fetching records from a hospital, with PKCE explained step by step." },
                       { id: "deeper", text: "Reference material for building or debugging a real connection, plus a real launch you can try yourself." }
                     ].map((item, i) => (
                       <li key={item.id}>
@@ -6467,6 +6590,155 @@ const userResourceUrl = payload.fhirUser;
             </main>
           )}
 
+          {/* SIGN-IN STORY: the whole sign-in as one plain-language story */}
+          {activeTab === "story" && (
+            <main role="tabpanel" id="panel-story" aria-labelledby="tab-story" className="tab-panel max-w-7xl w-full mx-auto flex-1 flex flex-col gap-8 p-4 sm:p-6">
+              <section className="space-y-3 pt-2 max-w-4xl">
+                <h2 className="text-2xl sm:text-3xl font-semibold text-white">The sign-in, told as a story</h2>
+                <p className="text-base text-slate-300 leading-relaxed max-w-prose">
+                  Everything from Watch the Flow and Tokens, in plain words and one picture: a courier fetching records
+                  from a hospital. The step numbers match the standalone launch in Watch the Flow, where John opens the app himself.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("simulator")}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition"
+                >
+                  <span>Watch it as a diagram</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </section>
+
+              <section aria-labelledby="story-cast-heading" className="border-t border-slate-700 pt-6 space-y-4">
+                <div>
+                  <h2 id="story-cast-heading" className="text-xl font-semibold text-white">The cast</h2>
+                  <p className="text-slate-400 mt-1">Picture a hospital building with a guarded records room.</p>
+                </div>
+                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-slate-300">
+                  {STORY_CAST.map((c) => (
+                    <div key={c.part} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
+                      <dt className="font-semibold text-white">{rich(c.part, true)}</dt>
+                      <dd className="text-sky-300 font-semibold">{c.like}</dd>
+                      <dd className="leading-relaxed">{c.job}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+
+              <section aria-labelledby="story-channels-heading" className="border-t border-slate-700 pt-6 space-y-4">
+                <h2 id="story-channels-heading" className="text-xl font-semibold text-white">Two kinds of path</h2>
+                <dl className="grid gap-3 md:grid-cols-2 text-slate-300">
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
+                    <dt className="font-semibold text-white">Front channel</dt>
+                    <dd className="leading-relaxed">Notes passed through John&rsquo;s hands, meaning his browser&rsquo;s address bar. Other people can see these: browser history, logs, a bad app on the phone.</dd>
+                  </div>
+                  <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-1">
+                    <dt className="font-semibold text-white">Back channel</dt>
+                    <dd className="leading-relaxed">A direct phone call between the courier and the desk. Nobody in between sees it.</dd>
+                  </div>
+                </dl>
+              </section>
+
+              <section aria-labelledby="story-pkce-heading" className="border-t border-slate-700 pt-6 grid gap-6 lg:grid-cols-12">
+                <div className="lg:col-span-7 space-y-4 text-slate-300 leading-relaxed">
+                  <h2 id="story-pkce-heading" className="text-xl font-semibold text-white">Why <Term t="PKCE">PKCE</Term> exists</h2>
+                  <p className="max-w-prose">
+                    The app runs in a browser or on a phone, so it can&rsquo;t keep a password secret: anyone can read a web page&rsquo;s code.
+                    The desk can&rsquo;t ask the courier for a password to prove it is the real courier.
+                  </p>
+                  <p className="max-w-prose">
+                    The claim ticket also travels the front channel, where it can be stolen. Without PKCE (Proof Key for Code Exchange, said &ldquo;pixie&rdquo;),
+                    a thief holding the ticket could walk up to the desk and get the badge. PKCE fixes this with a secret made fresh for each sign-in and thrown away afterwards.
+                  </p>
+                  <dl className="space-y-3">
+                    <div>
+                      <dt className="font-semibold text-white">{rich("`code_verifier`: a secret phrase", true)}</dt>
+                      <dd>The courier makes up a long random phrase (43 to 128 characters) and keeps it in its pocket. It never travels through John&rsquo;s hands.</dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-white">{rich("`code_challenge`: the phrase's fingerprint", true)}</dt>
+                      <dd>
+                        The courier runs the phrase through a one-way scrambler, a <Term t="Hash">hash</Term>. Think of mixing paint: blue and yellow make green easily,
+                        but nobody can un-mix green back into blue and yellow. The fingerprint can be shown to anyone because it can&rsquo;t be turned back into the phrase.
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="font-semibold text-white">{rich("`code_challenge_method=S256`: which scrambler", true)}</dt>
+                      <dd>S256 means <Term t="SHA-256">SHA-256</Term>, with the result made safe to put in a web address.</dd>
+                    </div>
+                  </dl>
+                </div>
+                <div className="lg:col-span-5 lg:border-l lg:border-slate-700 lg:pl-8 space-y-4 min-w-0">
+                  <div className="code-island rounded-xl border p-4 overflow-x-auto">
+                    <span className="code-label">One matching pair</span>
+                    <pre className="code-island text-sm text-slate-300 leading-relaxed">{"code_verifier  (kept secret in the app)\ndBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk\n\ncode_challenge (sent in the browser address)\nE9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"}</pre>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 leading-relaxed">
+                    <strong className="text-amber-300 block mb-0.5">The rule:</strong>
+                    Fingerprint first, through the visible path. Secret phrase later, through the private path.
+                    The desk only gives a badge if the phrase makes the same fingerprint.
+                  </div>
+                </div>
+              </section>
+
+              <section aria-labelledby="story-steps-heading" className="border-t border-slate-700 pt-6 space-y-4">
+                <div>
+                  <h2 id="story-steps-heading" className="text-xl font-semibold text-white">The sign-in, start to finish</h2>
+                  <p className="text-slate-400 mt-1">Step numbers match Watch the Flow.</p>
+                </div>
+                <ol className="space-y-3 max-w-4xl">
+                  {STORY_STEPS.map((step) => (
+                    <li key={step.n} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5 space-y-3 min-w-0">
+                      <div className="flex items-baseline gap-3">
+                        <span className="px-2 py-0.5 rounded text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 shrink-0 tabular-nums">
+                          Step {step.n}
+                        </span>
+                        <h3 className="text-lg font-semibold text-white">{step.title}</h3>
+                      </div>
+                      {step.body.map((para, i) => (
+                        <p key={i} className="text-slate-300 leading-relaxed max-w-prose">{rich(para, true)}</p>
+                      ))}
+                      {step.code && (
+                        <div className="code-island rounded-xl border p-4 overflow-x-auto">
+                          <span className="code-label">{step.code.label}</span>
+                          <pre className="code-island text-sm text-slate-300 leading-relaxed">{step.code.text}</pre>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+
+              <section aria-labelledby="story-thief-heading" className="border-t border-slate-700 pt-6 space-y-4">
+                <h2 id="story-thief-heading" className="text-xl font-semibold text-white">What a thief can and can&rsquo;t do</h2>
+                <ul className="grid gap-3 md:grid-cols-2 max-w-5xl">
+                  {STORY_THIEF.map((row) => (
+                    <li key={row.grabs} className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2 text-slate-300">
+                      <span
+                        className={
+                          "inline-block px-2 py-0.5 rounded text-xs font-bold border " +
+                          (row.works
+                            ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+                            : "bg-emerald-500/15 text-emerald-300 border-emerald-500/30")
+                        }
+                      >
+                        {row.works ? "Works until it expires" : "Blocked"}
+                      </span>
+                      <p className="font-semibold text-white">{rich(row.grabs, true)}</p>
+                      <p className="leading-relaxed">{rich(row.why, true)}</p>
+                    </li>
+                  ))}
+                </ul>
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-sm text-amber-200 leading-relaxed max-w-4xl">
+                  <strong className="text-amber-300 block mb-0.5">The short version:</strong>
+                  Show the fingerprint early, in public. Show the secret late, in private. Only someone holding both can trade the ticket for a badge.
+                </div>
+              </section>
+
+              <DeeperLinks ids={["real-launch", "mistakes", "errors"]} />
+            </main>
+          )}
+
           {/* GO DEEPER: reference material, collapsed by default */}
           {activeTab === "deeper" && (
             <main role="tabpanel" id="panel-deeper" aria-labelledby="tab-deeper" className="tab-panel max-w-7xl w-full mx-auto flex-1 flex flex-col gap-8 p-4 sm:p-6">
@@ -7356,7 +7628,7 @@ Content-Type: application/json
           <footer className="border-t border-slate-700 mt-8">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col md:flex-row gap-4 md:items-center md:justify-between text-sm text-slate-400">
               <p>
-                <kbd className="key">Option</kbd> + <kbd className="key">1</kbd>&ndash;<kbd className="key">5</kbd> switches sections
+                <kbd className="key">Option</kbd> + <kbd className="key">1</kbd>&ndash;<kbd className="key">6</kbd> switches sections
                 (<kbd className="key">Alt</kbd> on Windows). In the Guided Lab, <kbd className="key">&larr;</kbd> <kbd className="key">&rarr;</kbd> move between steps.
               </p>
               <button
